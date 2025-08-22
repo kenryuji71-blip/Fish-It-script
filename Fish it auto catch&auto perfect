@@ -402,23 +402,193 @@ for i,name in ipairs(tabs) do
                 function(targetPlayer)
                     settings.teleportTargetPlayer = targetPlayer
                     if targetPlayer and targetPlayer.Character then
+-- Inisialisasi variabel
+local player = game.Players.LocalPlayer
+local char = player.Character or player.CharacterAdded:Wait()
+local hum = char:WaitForChild("Humanoid")
+local rs = game:GetService("ReplicatedStorage")
+local vu = game:GetService("VirtualUser")
+local Workspace = game:GetService("Workspace")
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+
+-- Pengaturan default
+local settings = {
+    autoCatch = false,
+    autoPerfect = false,
+    autoBuyWeather = true,
+    avoidSharkWeather = true,
+    antiLag = true,
+    autoSell = false,
+    unlimitedOxygen = true,
+    hoverAboveWater = false,
+    infinityJump = false,
+    walkSpeed = 16,
+    autoTeleportEvent = false,
+    teleportTargetPlayer = nil
+}
+
+local eventPosition = Vector3.new(0,10,1000) -- Sesuaikan lokasi event
+
+-- Fungsi untuk membersihkan konten GUI
+local function clearContent()
+    for _, v in pairs(contentFrame:GetChildren()) do
+        if not v:IsA("UIListLayout") then v:Destroy() end
+    end
+end
+
+-- Fungsi untuk membuat tombol di GUI
+local function createButton(name, callback)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, 0, 0, 30)
+    btn.Text = name
+    btn.BackgroundColor3 = Color3.fromRGB(55, 55, 55)
+    btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    btn.Parent = contentFrame
+    btn.MouseButton1Click:Connect(callback)
+    return btn
+end
+
+-- Fungsi untuk membuat slider di GUI
+local function createSlider(labelText, defaultValue, callback)
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1, 0, 0, 30)
+    label.Text = labelText .. " " .. defaultValue
+    label.TextColor3 = Color3.fromRGB(255, 255, 255)
+    label.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+    label.Parent = contentFrame
+
+    local input = Instance.new("TextBox")
+    input.Size = UDim2.new(1, 0, 0, 30)
+    input.PlaceholderText = "Enter Value"
+    input.Text = ""
+    input.BackgroundColor3 = Color3.fromRGB(55, 55, 55)
+    input.TextColor3 = Color3.fromRGB(255, 255, 255)
+    input.Parent = contentFrame
+    input.FocusLost:Connect(function(enter)
+        local val = tonumber(input.Text)
+        if val then
+            label.Text = labelText .. " " .. val
+            callback(val)
+        end
+    end)
+end
+
+-- Fungsi untuk membuat dropdown di GUI
+local function createDropdown(labelText, getOptionsFunc, callback)
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1, 0, 0, 25)
+    label.Text = labelText
+    label.TextColor3 = Color3.fromRGB(255, 255, 255)
+    label.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+    label.Parent = contentFrame
+
+    local dropdown = Instance.new("TextButton")
+    dropdown.Size = UDim2.new(1, 0, 0, 30)
+    dropdown.Text = "Select Player"
+    dropdown.BackgroundColor3 = Color3.fromRGB(55, 55, 55)
+    dropdown.TextColor3 = Color3.fromRGB(255, 255, 255)
+    dropdown.Parent = contentFrame
+
+    local listFrame = Instance.new("Frame")
+    listFrame.Size = UDim2.new(1, 0, 0, 200)
+    listFrame.Position = UDim2.new(0, 0, 1, 0)
+    listFrame.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+    listFrame.Visible = false
+    listFrame.Parent = dropdown
+
+    local UIList = Instance.new("UIListLayout")
+    UIList.Parent = listFrame
+    UIList.SortOrder = Enum.SortOrder.LayoutOrder
+    UIList.Padding = UDim.new(0, 2)
+
+    local function refreshOptions()
+        for _, v in pairs(listFrame:GetChildren()) do
+            if v:IsA("TextButton") then v:Destroy() end
+        end
+        local options = getOptionsFunc()
+        for _, name in ipairs(options) do
+            local optBtn = Instance.new("TextButton")
+            optBtn.Size = UDim2.new(1, 0, 0, 30)
+            optBtn.Text = name
+            optBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+            optBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+            optBtn.Parent = listFrame
+            optBtn.MouseButton1Click:Connect(function()
+                dropdown.Text = name
+                listFrame.Visible = false
+                local targetPlayer = Players:FindFirstChild(name)
+                if targetPlayer and targetPlayer.Character then
+                    callback(targetPlayer)
+                end
+            end)
+        end
+    end
+
+    dropdown.MouseButton1Click:Connect(function()
+        refreshOptions()
+        listFrame.Visible = not listFrame.Visible
+    end)
+end
+
+-- Fungsi untuk membuat tab di GUI
+local function createTab(name)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1 / #tabs, 0, 0, 30)
+    btn.Position = UDim2.new((i - 1) / #tabs, 0, 0, 0)
+    btn.Text = name
+    btn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+    btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    btn.Parent = header
+
+    btn.MouseButton1Click:Connect(function()
+        clearContent()
+        if name == "Fishing" then
+            createButton("Auto Catch: OFF", function() settings.autoCatch = not settings.autoCatch end)
+            createButton("Auto Perfect: OFF", function() settings.autoPerfect = not settings.autoPerfect end)
+            createButton("Buy Rod", function() pcall(function() rs.Remotes.BuyRod:InvokeServer() end) end)
+            createButton("Buy Bait", function() pcall(function() rs.Remotes.BuyBait:InvokeServer() end) end)
+            createButton("Auto Weather: ON", function() settings.autoBuyWeather = not settings.autoBuyWeather end)
+            createButton("Auto Sell: OFF", function() settings.autoSell = not settings.autoSell end)
+        elseif name == "Teleport" then
+            for n, pos in pairs({["Island1"] = Vector3.new(100, 10, 100), ["Island2"] = Vector3.new(500, 10, -200), ["Event"] = eventPosition}) do
+                createButton("Teleport " .. n, function() char:SetPrimaryPartCFrame(CFrame.new(pos)) end)
+            end
+            createButton("Auto Event: OFF", function() settings.autoTeleportEvent = not settings.autoTeleportEvent end)
+            createDropdown("Teleport to Player",
+                function()
+                    local names = {}
+                    for _, p in pairs(Players:GetPlayers()) do
+                        if p ~= player then table.insert(names, p.Name) end
+                    end
+                    return names
+                end,
+                function(targetPlayer)
+                    settings.teleportTargetPlayer = targetPlayer
+                    if targetPlayer and targetPlayer.Character then
                         char:SetPrimaryPartCFrame(targetPlayer.Character:GetPrimaryPartCFrame())
                     end
                 end
             )
         elseif name == "Movement" then
-            createSlider("WalkSpeed",16,function(val) settings.walkSpeed = val; hum.WalkSpeed = val end)
-            createButton("Infinity Jump: OFF",function() settings.infinityJump = not settings.infinityJump end)
-            createButton("Hover Above Water: OFF",function() settings.hoverAboveWater = not settings.hoverAboveWater end)
+            createSlider("WalkSpeed", 16, function(val) settings.walkSpeed = val; hum.WalkSpeed = val end)
+            createButton("Infinity Jump: OFF", function() settings.infinityJump = not settings.infinityJump end)
+            createButton("Hover Above Water: OFF", function() settings.hoverAboveWater = not settings.hoverAboveWater end)
         elseif name == "Misc" then
-            createButton("Spawn Boat",function() pcall(function() rs.Remotes.SpawnBoat:FireServer() end) end)
-            createButton("Anti Lag / Low Texture: ON",function() settings.antiLag = not settings.antiLag end)
+            createButton("Spawn Boat", function() pcall(function() rs.Remotes.SpawnBoat:FireServer() end) end)
+            createButton("Anti Lag / Low Texture: ON", function() settings.antiLag = not settings.antiLag end)
         end
     end)
 end
 
--- ===== SPAWN THREADS =====
-spawn(function() -- Auto Catch/Perfect
+-- Tab header
+local tabs = {"Fishing", "Teleport", "Movement", "Misc"}
+for i, name in ipairs(tabs) do
+    createTab(name)
+end
+
+-- Thread untuk Auto Catch dan Auto Perfect
+spawn(function()
     while wait(0.1) do
         if settings.autoCatch then
             pcall(function() rs.Remotes.CatchFish:FireServer() end)
@@ -429,12 +599,13 @@ spawn(function() -- Auto Catch/Perfect
     end
 end)
 
-spawn(function() -- Auto Weather
+-- Thread untuk Auto Weather
+spawn(function()
     while wait(1) do
         if settings.autoBuyWeather then
             pcall(function()
                 local weather = rs.Remotes.GetWeather:InvokeServer()
-                if settings.avoidSharkWeather and weather~="Shark" then
+                if settings.avoidSharkWeather and weather ~= "Shark" then
                     rs.Remotes.BuyWeather:FireServer(weather)
                 end
             end)
@@ -442,50 +613,6 @@ spawn(function() -- Auto Weather
     end
 end)
 
-spawn(function() -- Auto Sell
-    while wait(1) do
-        if settings.autoSell then
-            pcall(function() rs.Remotes.Sell:FireServer() end)
-        end
-    end
-end)
-
-spawn(function() -- Auto teleport to Event
-    while wait(0.5) do
-        if settings.autoTeleportEvent then
-            if char and char.PrimaryPart then
-                char:SetPrimaryPartCFrame(CFrame.new(eventPosition))
-            end
-        end
-    end
-end)
-
-spawn(function() -- Anti Lag/Low Texture
-    while wait(2) do
-        for i,v in pairs(Workspace:GetDescendants()) do
-            if v:IsA("ParticleEmitter") or v:IsA("Trail") then
-                v.Enabled = not settings.antiLag and true or false
-            elseif v:IsA("Texture") then
-                if settings.antiLag then v:Destroy() end
-            end
-        end
-    end
-end)
-
-spawn(function() -- Hover Above Water
-    while wait(0.1) do
-        if settings.hoverAboveWater then
-            char.PrimaryPart.Velocity = Vector3.new(0,0,0)
-            char.PrimaryPart.CFrame = CFrame.new(char.PrimaryPart.Position.X,10,char.PrimaryPart.Position.Z)
-        end
-    end
-end)
-
-UserInputService.JumpRequest:Connect(function()
-    if settings.infinityJump then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
-end)
-
-player.Idled:Connect(function() -- Anti AFK
-    vu:
-
-spawn(function() -- Auto
+-- Thread untuk Auto Sell
+spawn(function()
+    while wait(1
