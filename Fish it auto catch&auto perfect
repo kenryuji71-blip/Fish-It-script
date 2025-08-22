@@ -1,0 +1,223 @@
+-- ===== SETTINGS =====
+local player = game.Players.LocalPlayer
+local char = player.Character or player.CharacterAdded:Wait()
+local hum = char:WaitForChild("Humanoid")
+local rs = game:GetService("ReplicatedStorage")
+local vu = game:GetService("VirtualUser")
+local Workspace = game:GetService("Workspace")
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+
+local settings = {
+    autoCatch = false,
+    autoPerfect = false,
+    autoBuyWeather = true,
+    avoidSharkWeather = true,
+    antiLag = true,
+    autoSell = false,
+    unlimitedOxygen = true,
+    hoverAboveWater = false,
+    infinityJump = false,
+    walkSpeed = 16,
+    autoTeleportEvent = false,
+    teleportTargetPlayer = nil
+}
+
+local eventPosition = Vector3.new(0,10,1000) -- sesuaikan lokasi event
+
+-- ===== GUI CREATION =====
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "FinalFishGUI"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = player:WaitForChild("PlayerGui")
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0, 350, 0, 550)
+mainFrame.Position = UDim2.new(0, 20, 0, 50)
+mainFrame.BackgroundColor3 = Color3.fromRGB(35,35,35)
+mainFrame.BorderSizePixel = 0
+mainFrame.Parent = ScreenGui
+
+-- Tab buttons container
+local tabFrame = Instance.new("Frame")
+tabFrame.Size = UDim2.new(1,0,0,30)
+tabFrame.BackgroundColor3 = Color3.fromRGB(45,45,45)
+tabFrame.Parent = mainFrame
+
+-- Content container
+local contentFrame = Instance.new("Frame")
+contentFrame.Size = UDim2.new(1,0,1,-30)
+contentFrame.Position = UDim2.new(0,0,0,30)
+contentFrame.BackgroundColor3 = Color3.fromRGB(30,30,30)
+contentFrame.Parent = mainFrame
+
+local function clearContent()
+    for i,v in pairs(contentFrame:GetChildren()) do
+        if not v:IsA("UIListLayout") then v:Destroy() end
+    end
+end
+
+local function createButton(name, callback)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1,0,0,30)
+    btn.Text = name
+    btn.BackgroundColor3 = Color3.fromRGB(55,55,55)
+    btn.TextColor3 = Color3.fromRGB(255,255,255)
+    btn.Parent = contentFrame
+    btn.MouseButton1Click:Connect(callback)
+    return btn
+end
+
+local function createSlider(labelText, defaultValue, callback)
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1,0,0,30)
+    label.Text = labelText.." "..defaultValue
+    label.TextColor3 = Color3.fromRGB(255,255,255)
+    label.BackgroundColor3 = Color3.fromRGB(45,45,45)
+    label.Parent = contentFrame
+
+    local input = Instance.new("TextBox")
+    input.Size = UDim2.new(1,0,0,30)
+    input.PlaceholderText = "Enter Value"
+    input.Text = ""
+    input.BackgroundColor3 = Color3.fromRGB(55,55,55)
+    input.TextColor3 = Color3.fromRGB(255,255,255)
+    input.Parent = contentFrame
+    input.FocusLost:Connect(function(enter)
+        local val = tonumber(input.Text)
+        if val then
+            label.Text = labelText.." "..val
+            callback(val)
+        end
+    end)
+end
+
+local UIListLayout = Instance.new("UIListLayout")
+UIListLayout.Parent = contentFrame
+UIListLayout.Padding = UDim.new(0,5)
+UIListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+
+-- ===== TABS =====
+local tabs = {"Fishing","Teleport","Movement","Misc"}
+for i,name in ipairs(tabs) do
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1/#tabs,0,1,0)
+    btn.Position = UDim2.new((i-1)/#tabs,0,0,0)
+    btn.Text = name
+    btn.BackgroundColor3 = Color3.fromRGB(60,60,60)
+    btn.TextColor3 = Color3.fromRGB(255,255,255)
+    btn.Parent = tabFrame
+
+    btn.MouseButton1Click:Connect(function()
+        clearContent()
+        if name == "Fishing" then
+            createButton("Auto Catch: OFF", function() settings.autoCatch = not settings.autoCatch end)
+            createButton("Auto Perfect: OFF", function() settings.autoPerfect = not settings.autoPerfect end)
+            createButton("Buy Rod", function() pcall(function() rs.Remotes.BuyRod:InvokeServer() end) end)
+            createButton("Buy Bait", function() pcall(function() rs.Remotes.BuyBait:InvokeServer() end) end)
+            createButton("Auto Weather: ON", function() settings.autoBuyWeather = not settings.autoBuyWeather end)
+            createButton("Auto Sell: OFF", function() settings.autoSell = not settings.autoSell end)
+        elseif name == "Teleport" then
+            for n,pos in pairs({["Island1"]=Vector3.new(100,10,100), ["Island2"]=Vector3.new(500,10,-200), ["Event"]=eventPosition}) do
+                createButton("Teleport "..n, function() char:SetPrimaryPartCFrame(CFrame.new(pos)) end)
+            end
+            createButton("Auto Event: OFF", function()
+                settings.autoTeleportEvent = not settings.autoTeleportEvent
+            end)
+
+            -- Dropdown realtime player
+            local function createDropdown(labelText, getOptionsFunc, callback)
+                local label = Instance.new("TextLabel")
+                label.Size = UDim2.new(1,0,0,25)
+                label.Text = labelText
+                label.TextColor3 = Color3.fromRGB(255,255,255)
+                label.BackgroundColor3 = Color3.fromRGB(45,45,45)
+                label.Parent = contentFrame
+
+                local dropdown = Instance.new("TextButton")
+                dropdown.Size = UDim2.new(1,0,0,30)
+                dropdown.Text = "Select Player"
+                dropdown.BackgroundColor3 = Color3.fromRGB(55,55,55)
+                dropdown.TextColor3 = Color3.fromRGB(255,255,255)
+                dropdown.Parent = contentFrame
+
+                local listFrame = Instance.new("Frame")
+                listFrame.Size = UDim2.new(1,0,0,200)
+                listFrame.Position = UDim2.new(0,0,1,0)
+                listFrame.BackgroundColor3 = Color3.fromRGB(50,50,50)
+                listFrame.Visible = false
+                listFrame.Parent = dropdown
+
+                local UIList = Instance.new("UIListLayout")
+                UIList.Parent = listFrame
+                UIList.SortOrder = Enum.SortOrder.LayoutOrder
+                UIList.Padding = UDim.new(0,2)
+
+                local function refreshOptions()
+                    for i,v in pairs(listFrame:GetChildren()) do
+                        if v:IsA("TextButton") then v:Destroy() end
+                    end
+                    local options = getOptionsFunc()
+                    for _,name in ipairs(options) do
+                        local optBtn = Instance.new("TextButton")
+                        optBtn.Size = UDim2.new(1,0,0,30)
+                        optBtn.Text = name
+                        optBtn.BackgroundColor3 = Color3.fromRGB(60,60,60)
+                        optBtn.TextColor3 = Color3.fromRGB(255,255,255)
+                        optBtn.Parent = listFrame
+                        optBtn.MouseButton1Click:Connect(function()
+                            dropdown.Text = name
+                            listFrame.Visible = false
+                            local targetPlayer = Players:FindFirstChild(name)
+                            if targetPlayer and targetPlayer.Character then
+                                callback(targetPlayer)
+                            end
+                        end)
+                    end
+                end
+
+                dropdown.MouseButton1Click:Connect(function()
+                    refreshOptions()
+                    listFrame.Visible = not listFrame.Visible
+                end)
+            end
+
+            createDropdown("Teleport to Player",
+                function()
+                    local names = {}
+                    for _,p in pairs(Players:GetPlayers()) do
+                        if p~=player then table.insert(names,p.Name) end
+                    end
+                    return names
+                end,
+                function(targetPlayer)
+                    settings.teleportTargetPlayer = targetPlayer
+                    if targetPlayer and targetPlayer.Character then
+                        char:SetPrimaryPartCFrame(targetPlayer.Character:GetPrimaryPartCFrame())
+                    end
+                end
+            )
+        elseif name == "Movement" then
+            createSlider("WalkSpeed",16,function(val) settings.walkSpeed = val; hum.WalkSpeed = val end)
+            createButton("Infinity Jump: OFF",function() settings.infinityJump = not settings.infinityJump end)
+            createButton("Hover Above Water: OFF",function() settings.hoverAboveWater = not settings.hoverAboveWater end)
+        elseif name == "Misc" then
+            createButton("Spawn Boat",function() pcall(function() rs.Remotes.SpawnBoat:FireServer() end) end)
+            createButton("Anti Lag / Low Texture: ON",function() settings.antiLag = not settings.antiLag end)
+        end
+    end)
+end
+
+-- ===== SPAWN THREADS =====
+spawn(function() -- Auto Catch/Perfect
+    while wait(0.1) do
+        if settings.autoCatch then
+            pcall(function() rs.Remotes.CatchFish:FireServer() end)
+            if settings.autoPerfect then
+                pcall(function() rs.Remotes.PerfectCatch:FireServer() end)
+            end
+        end
+    end
+end)
+
+spawn(function() -- Auto
